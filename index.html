@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<title>Control de Piso</title>
+<style>
+/* ── Reset & Base ─────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+:root {
+  --g: #17A36B;    --gl: #E0F5EC;  --gd: #0D7050;  --gm: #7ED9B0;
+  --warn: #E8950A; --wl: #FEF3DC;
+  --err: #D94040;  --el: #FCEAEA;
+  --blu: #2A7DE1;  --bll: #E8F1FD;
+  --bg: #F2F3EE;   --card: #FFFFFF;
+  --t1: #1A1A1A;   --t2: #5C6060;  --t3: #9AA0A0;
+  --bd: #E4E6E1;
+  --rad: 16px;     --rad-sm: 10px;
+}
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--t1); font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.5; min-height: 100vh; }
+
+/* ── Layout ───────────────────────────────────── */
+.wrap { max-width: 480px; margin: 0 auto; padding: 12px 12px 40px; }
+
+/* ── Header ───────────────────────────────────── */
+.header { background: var(--g); border-radius: var(--rad); padding: 14px 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+.header h1 { color: #fff; font-size: 18px; font-weight: 600; }
+.header-date { color: var(--gm); font-size: 12px; margin-top: 2px; }
+.tabs { display: flex; gap: 4px; background: var(--gd); border-radius: var(--rad-sm); padding: 4px; }
+.tab-btn { background: transparent; border: none; color: var(--gm); font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
+.tab-btn.active { background: #fff; color: var(--gd); }
+
+/* ── Card ─────────────────────────────────────── */
+.card { background: var(--card); border-radius: var(--rad); border: 1px solid var(--bd); padding: 16px; margin-bottom: 12px; }
+.card-title { font-size: 10px; font-weight: 600; color: var(--t3); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 14px; }
+
+/* ── Inputs ───────────────────────────────────── */
+input[type=text], input[type=number] {
+  width: 100%; border: 1.5px solid var(--bd); border-radius: var(--rad-sm);
+  padding: 12px 14px; font-size: 15px; color: var(--t1);
+  background: #fff; outline: none; transition: border-color .2s;
+}
+input:focus { border-color: var(--g); }
+label.lbl { display: block; font-size: 12px; color: var(--t2); margin-bottom: 5px; margin-top: 10px; }
+label.lbl:first-child { margin-top: 0; }
+
+/* ── Buttons ──────────────────────────────────── */
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: none; border-radius: var(--rad-sm); cursor: pointer;
+  font-size: 16px; font-weight: 600; padding: 15px 14px;
+  width: 100%; transition: opacity .1s, transform .1s;
+  -webkit-user-select: none; user-select: none;
+}
+.btn:active { opacity: .75; transform: scale(.97); }
+.btn:disabled { opacity: .35; cursor: not-allowed; transform: none !important; }
+.btn-g    { background: var(--g);    color: #fff; }
+.btn-warn { background: var(--warn); color: #fff; }
+.btn-err  { background: var(--err);  color: #fff; }
+.btn-blu  { background: var(--blu);  color: #fff; }
+.btn-ghost { background: #fff; color: var(--t2); border: 1.5px solid var(--bd); }
+.btn-sm   { font-size: 13px; padding: 10px 14px; }
+.btn-xs   { font-size: 12px; padding: 6px 12px; border-radius: 8px; width: auto; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* ── Timer display ────────────────────────────── */
+.timer-block  { text-align: center; padding: 8px 0 12px; }
+.timer-main   { font-family: 'Courier New', monospace; font-size: 52px; font-weight: 700; letter-spacing: -1px; line-height: 1; margin: 6px 0; transition: color .3s; }
+.timer-idle    { color: #CCC; }
+.timer-running { color: var(--g); }
+.timer-paused  { color: var(--warn); }
+.timer-done    { color: var(--blu); }
+.timer-sub { display: flex; justify-content: center; gap: 24px; font-size: 12px; color: var(--t3); margin-top: 6px; }
+.timer-sub span b { font-family: 'Courier New', monospace; font-weight: 600; }
+
+/* ── Badge ────────────────────────────────────── */
+.badge { display: inline-block; padding: 3px 12px; border-radius: 20px; font-size: 11px; font-weight: 600; margin-bottom: 6px; }
+.badge-idle    { background: #F0F0F0; color: var(--t3); }
+.badge-running { background: var(--gl); color: var(--gd); }
+.badge-paused  { background: var(--wl); color: #7A4E00; }
+.badge-done    { background: var(--bll); color: #1549A0; }
+
+/* ── Progress ─────────────────────────────────── */
+.prog-wrap { height: 10px; background: #EBEBEB; border-radius: 10px; overflow: hidden; margin-bottom: 6px; }
+.prog-bar  { height: 100%; border-radius: 10px; background: var(--g); transition: width .35s ease; }
+.prog-bar.warn { background: var(--warn); }
+.prog-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--t3); margin-bottom: 12px; }
+.prog-pct { font-weight: 700; color: var(--t1); }
+
+/* ── Task list ────────────────────────────────── */
+.task-input-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.task-input-row input { margin: 0; flex: 1; }
+.task-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.task-item { display: flex; align-items: center; gap: 10px; background: #F8F9F6; border: 1px solid var(--bd); border-radius: var(--rad-sm); padding: 12px; cursor: pointer; transition: background .15s; }
+.task-item.done { background: var(--gl); border-color: var(--gm); }
+.task-item input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--g); flex-shrink: 0; cursor: pointer; }
+.task-label { flex: 1; font-size: 14px; color: var(--t1); }
+.task-item.done .task-label { text-decoration: line-through; color: var(--gd); }
+.task-del { background: none; border: none; color: #CCC; font-size: 16px; cursor: pointer; padding: 0 4px; flex-shrink: 0; }
+.task-del:hover { color: var(--err); }
+.empty-msg { text-align: center; color: var(--t3); font-size: 13px; padding: 20px 0; }
+
+/* ── Metrics grid ─────────────────────────────── */
+.met-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.met-cell { background: #F8F9F6; border-radius: var(--rad-sm); padding: 12px; }
+.met-lbl  { font-size: 11px; color: var(--t3); margin-bottom: 3px; }
+.met-val  { font-family: 'Courier New', monospace; font-size: 22px; font-weight: 700; color: var(--t1); }
+.met-g    { color: var(--gd); }
+.met-w    { color: var(--warn); }
+.met-r    { color: var(--err); }
+
+/* ── Summary box ──────────────────────────────── */
+.summary { background: var(--gl); border: 1px solid var(--gm); border-radius: var(--rad); padding: 16px; margin-bottom: 12px; }
+.summary h3 { font-size: 12px; font-weight: 600; color: var(--gd); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; }
+.sum-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--gm); }
+.sum-row:last-child { border: none; }
+.sum-key { font-size: 13px; color: var(--gd); opacity: .75; }
+.sum-val { font-size: 14px; font-weight: 600; color: var(--gd); }
+
+/* ── History table ────────────────────────────── */
+.tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 460px; }
+thead th { text-align: left; color: var(--t3); font-weight: 600; padding: 6px 8px; border-bottom: 1.5px solid var(--bd); white-space: nowrap; }
+tbody tr:nth-child(even) { background: #F8F9F6; }
+tbody td { padding: 10px 8px; color: var(--t2); vertical-align: middle; }
+tbody td:first-child { color: var(--t1); font-weight: 500; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip { display: inline-block; padding: 2px 8px; border-radius: 20px; font-weight: 600; font-size: 11px; }
+.chip-g { background: var(--gl); color: var(--gd); }
+.chip-w { background: var(--wl); color: #7A4E00; }
+.chip-r { background: var(--el); color: #922; }
+
+/* ── Day summary bar ──────────────────────────── */
+.day-bar { background: #1E2424; border-radius: var(--rad); padding: 16px; }
+.day-bar .card-title { color: #6B7575; }
+.day-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.day-cell { background: #2C3333; border-radius: var(--rad-sm); padding: 12px; }
+.day-lbl  { font-size: 11px; color: #6B7575; margin-bottom: 3px; }
+.day-val  { font-family: 'Courier New', monospace; font-size: 20px; font-weight: 700; }
+
+/* ── Disabled overlay ─────────────────────────── */
+.disabled-section { opacity: .45; pointer-events: none; }
+
+/* ── Scrollbar ────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-thumb { background: var(--gm); border-radius: 4px; }
+
+/* ── Animations ───────────────────────────────── */
+.fade { animation: fd .25s ease; }
+@keyframes fd { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ── Hidden ───────────────────────────────────── */
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div>
+      <h1>Control de Piso</h1>
+      <div class="header-date" id="hdrDate"></div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabTimer" onclick="showTab('timer')">&#9201; Timer</button>
+      <button class="tab-btn"        id="tabHist"  onclick="showTab('hist')">&#128203; Historial</button>
+    </div>
+  </div>
+
+  <!-- ═══════════ TAB: TIMER ═══════════ -->
+  <div id="viewTimer">
+
+    <!-- Config -->
+    <div class="card" id="cfgCard">
+      <div class="card-title">Configuraci&#243;n de la tarea</div>
+      <label class="lbl">Nombre de la orden / tarea</label>
+      <input type="text" id="inpName" placeholder="Ej: OP-2047 &#8211; Pieza A" oninput="saveState()"/>
+      <label class="lbl">Tiempo est&#225;ndar (horas)</label>
+      <input type="number" id="inpStd" value="5.6" min="0.1" step="0.1" oninput="saveState()"/>
+    </div>
+
+    <!-- Timer -->
+    <div class="card">
+      <div class="card-title">Temporizador</div>
+      <div class="timer-block">
+        <div><span class="badge badge-idle" id="statusBadge">Sin iniciar</span></div>
+        <div class="timer-main timer-idle" id="timerDisplay">00:00:00</div>
+        <div class="timer-sub">
+          <span>Pausas: <b id="pauseDisp">00:00:00</b></span>
+          <span>Neto: <b id="netDisp">00:00:00</b></span>
+        </div>
+      </div>
+      <div class="grid2" style="margin-bottom:8px">
+        <button class="btn btn-g"    id="btnStart"  onclick="startTimer()">&#9654; Iniciar</button>
+        <button class="btn btn-warn" id="btnPause"  onclick="togglePause()" disabled>&#9208; Pausar</button>
+      </div>
+      <button class="btn btn-err" id="btnFinish" onclick="finishTask()" disabled>&#9632; Finalizar tarea</button>
+    </div>
+
+    <!-- Checklist -->
+    <div class="card">
+      <div class="card-title">Checklist de subtareas</div>
+      <div class="prog-wrap"><div class="prog-bar" id="progBar" style="width:0%"></div></div>
+      <div class="prog-labels">
+        <span id="progText">0 / 0 tareas</span>
+        <span class="prog-pct" id="progPct">0%</span>
+      </div>
+      <div class="task-input-row">
+        <input type="text" id="inpTask" placeholder="Nueva subtarea..." onkeydown="if(event.key==='Enter')addTask()"/>
+        <button class="btn btn-blu btn-sm" style="width:auto;padding:10px 18px" onclick="addTask()">+ Agregar</button>
+      </div>
+      <div class="task-list" id="taskList">
+        <div class="empty-msg" id="emptyMsg">Agrega subtareas para comenzar</div>
+      </div>
+      <div style="text-align:right;font-size:12px;color:var(--t3);margin-top:8px" id="taskCount"></div>
+    </div>
+
+    <!-- Metrics (hidden until done) -->
+    <div class="card hidden" id="metricsCard">
+      <div class="card-title">M&#233;tricas de la sesi&#243;n</div>
+      <div class="met-grid">
+        <div class="met-cell"><div class="met-lbl">Tiempo total</div><div class="met-val" id="mTotal">&#8212;</div></div>
+        <div class="met-cell"><div class="met-lbl">Tiempo neto</div><div class="met-val met-g" id="mNet">&#8212;</div></div>
+        <div class="met-cell"><div class="met-lbl">Pausas acumuladas</div><div class="met-val met-w" id="mPause">&#8212;</div></div>
+        <div class="met-cell"><div class="met-lbl">Eficiencia vs est&#225;ndar</div><div class="met-val" id="mEff">&#8212;</div></div>
+      </div>
+    </div>
+
+    <!-- Summary (hidden until done) -->
+    <div class="summary hidden" id="summaryCard">
+      <h3>&#10003; Resumen para el tablero</h3>
+      <div class="sum-row"><span class="sum-key">Orden / Tarea</span><span class="sum-val" id="sName">&#8212;</span></div>
+      <div class="sum-row"><span class="sum-key">Fecha</span><span class="sum-val" id="sDate">&#8212;</span></div>
+      <div class="sum-row"><span class="sum-key">Hora inicio</span><span class="sum-val" id="sStart">&#8212;</span></div>
+      <div class="sum-row"><span class="sum-key">Hora fin</span><span class="sum-val" id="sEnd">&#8212;</span></div>
+      <div class="sum-row"><span class="sum-key">Tiempo de preparaci&#243;n</span><span class="sum-val" id="sNet">&#8212;</span></div>
+      <div class="sum-row"><span class="sum-key">% Cumplimiento tareas</span><span class="sum-val" id="sPct">&#8212;</span></div>
+      <div class="sum-row"><span class="sum-key">Eficiencia vs est&#225;ndar</span><span class="sum-val" id="sEff">&#8212;</span></div>
+    </div>
+
+    <!-- Reset -->
+    <div class="hidden" id="resetWrap">
+      <button class="btn btn-ghost" onclick="resetAll()">&#8635; Nueva preparaci&#243;n</button>
+    </div>
+
+  </div><!-- /viewTimer -->
+
+  <!-- ═══════════ TAB: HISTORIAL ═══════════ -->
+  <div id="viewHist" class="hidden">
+
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <div>
+          <div class="card-title" style="margin:0">Historial del d&#237;a</div>
+          <div style="font-size:12px;color:var(--t3);margin-top:2px" id="histCount">0 registros</div>
+        </div>
+        <button class="btn btn-ghost btn-xs" onclick="clearHistory()">&#128465; Limpiar</button>
+      </div>
+      <div class="tbl-wrap" id="histTableWrap">
+        <div class="empty-msg">No hay registros hoy.<br>Finaliz&#225; una tarea para verla ac&#225;.</div>
+      </div>
+    </div>
+
+    <div class="day-bar hidden" id="dayBar">
+      <div class="card-title" style="color:#6B7575;margin-bottom:12px">Resumen del d&#237;a</div>
+      <div class="day-grid" id="dayGrid"></div>
+    </div>
+
+  </div><!-- /viewHist -->
+
+</div><!-- /wrap -->
+
+<script>
+// ═══════════════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════════════
+var STATE_KEY   = 'cp_state_v3';
+var HISTORY_KEY = 'cp_hist_v3';
+var TODAY       = new Date().toISOString().slice(0, 10);
+
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+var st = {
+  phase:      'idle',
+  startMs:    null,
+  pauseStart: null,
+  pauseAccum: 0,
+  tasks:      [],
+  taskSeq:    0,
+  taskName:   '',
+  stdHours:   5.6,
+  startISO:   null,
+  endISO:     null,
+};
+
+var tickInterval = null;
+
+// ═══════════════════════════════════════════════
+//  STORAGE
+// ═══════════════════════════════════════════════
+function saveState() {
+  st.taskName = document.getElementById('inpName').value;
+  st.stdHours = parseFloat(document.getElementById('inpStd').value) || 5.6;
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch(e) {}
+}
+
+function loadState() {
+  try {
+    var raw = localStorage.getItem(STATE_KEY);
+    if (raw) {
+      var s = JSON.parse(raw);
+      if (s && s.phase) {
+        st.phase      = s.phase;
+        st.startMs    = s.startMs;
+        st.pauseStart = s.pauseStart;
+        st.pauseAccum = s.pauseAccum || 0;
+        st.tasks      = s.tasks || [];
+        st.taskSeq    = s.taskSeq || 0;
+        st.taskName   = s.taskName || '';
+        st.stdHours   = s.stdHours || 5.6;
+        st.startISO   = s.startISO || null;
+        st.endISO     = s.endISO || null;
+      }
+    }
+  } catch(e) {}
+}
+
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch(e) { return []; }
+}
+
+function saveHistory(h) {
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); } catch(e) {}
+}
+
+function todayRecords() {
+  return loadHistory().filter(function(r){ return r.date === TODAY; });
+}
+
+// ═══════════════════════════════════════════════
+//  FORMAT
+// ═══════════════════════════════════════════════
+function fmtMs(ms) {
+  if (!ms || ms < 0) return '00:00:00';
+  var s  = Math.floor(ms / 1000);
+  var hh = Math.floor(s / 3600);
+  var mm = Math.floor((s % 3600) / 60);
+  var ss = s % 60;
+  return pad(hh) + ':' + pad(mm) + ':' + pad(ss);
+}
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+function fmtShort(ms) {
+  if (!ms || ms < 0) return '0h 0m';
+  var h = Math.floor(ms / 3600000);
+  var m = Math.floor((ms % 3600000) / 60000);
+  return h + 'h ' + m + 'm';
+}
+
+function fmtTime(iso) {
+  if (!iso) return '—';
+  var d = new Date(iso);
+  return pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function fmtDateLong(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleDateString('es-AR',
+      { weekday:'long', day:'2-digit', month:'long' });
+  } catch(e) { return iso.slice(0,10); }
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ═══════════════════════════════════════════════
+//  TIMER LOGIC
+// ═══════════════════════════════════════════════
+function currentElapsed() {
+  if (!st.startMs) return 0;
+  var raw = Date.now() - st.startMs;
+  var pause = st.pauseAccum;
+  if (st.phase === 'paused' && st.pauseStart) {
+    pause += Date.now() - st.pauseStart;
+  }
+  return Math.max(0, raw - pause);
+}
+
+function startTimer() {
+  if (st.phase !== 'idle') return;
+  st.startMs  = Date.now();
+  st.startISO = new Date().toISOString();
+  st.phase    = 'running';
+  saveState();
+  applyPhaseUI();
+  startTick();
+}
+
+function togglePause() {
+  if (st.phase === 'running') {
+    st.pauseStart = Date.now();
+    st.phase = 'paused';
+  } else if (st.phase === 'paused') {
+    st.pauseAccum += Date.now() - st.pauseStart;
+    st.pauseStart  = null;
+    st.phase = 'running';
+  }
+  saveState();
+  applyPhaseUI();
+}
+
+function finishTask() {
+  if (st.phase === 'paused' && st.pauseStart) {
+    st.pauseAccum += Date.now() - st.pauseStart;
+    st.pauseStart  = null;
+  }
+  clearInterval(tickInterval);
+  st.phase  = 'done';
+  st.endISO = new Date().toISOString();
+  saveState();
+
+  var totalMs = Date.now() - st.startMs;
+  var netMs   = Math.max(0, totalMs - st.pauseAccum);
+  var stdMs   = st.stdHours * 3600000;
+  var eff     = stdMs > 0 ? (stdMs / netMs) * 100 : 0;
+  var done    = st.tasks.filter(function(t){ return t.done; }).length;
+  var pct     = st.tasks.length > 0 ? Math.round((done / st.tasks.length) * 100) : 0;
+
+  // Snap display to final values
+  setTimerDisplay(fmtMs(totalMs), fmtMs(st.pauseAccum), fmtMs(netMs));
+  applyPhaseUI();
+  showMetrics({ totalMs: totalMs, netMs: netMs, pauseMs: st.pauseAccum, eff: eff, pct: pct, done: done, total: st.tasks.length });
+  pushHistory({ totalMs: totalMs, netMs: netMs, pauseMs: st.pauseAccum, eff: eff, pct: pct, done: done, total: st.tasks.length });
+}
+
+function startTick() {
+  clearInterval(tickInterval);
+  tickInterval = setInterval(function() {
+    if (st.phase !== 'running') return;
+    var raw = Date.now() - st.startMs;
+    var el  = currentElapsed();
+    setTimerDisplay(fmtMs(raw), fmtMs(st.pauseAccum), fmtMs(el));
+  }, 250);
+}
+
+function setTimerDisplay(tot, pause, net) {
+  document.getElementById('timerDisplay').textContent = tot;
+  document.getElementById('pauseDisp').textContent    = pause;
+  document.getElementById('netDisp').textContent      = net;
+}
+
+// ═══════════════════════════════════════════════
+//  UI PHASE
+// ═══════════════════════════════════════════════
+function applyPhaseUI() {
+  var p   = st.phase;
+  var bdg = document.getElementById('statusBadge');
+  var lbl = { idle:'Sin iniciar', running:'● En curso', paused:'⏸ Pausado', done:'✓ Finalizado' };
+  var cls = { idle:'badge-idle', running:'badge-running', paused:'badge-paused', done:'badge-done' };
+  bdg.className   = 'badge ' + (cls[p] || 'badge-idle');
+  bdg.textContent = lbl[p] || '';
+
+  var tcls = { idle:'timer-idle', running:'timer-running', paused:'timer-paused', done:'timer-done' };
+  document.getElementById('timerDisplay').className = 'timer-main ' + (tcls[p] || 'timer-idle');
+
+  var bs = document.getElementById('btnStart');
+  var bp = document.getElementById('btnPause');
+  var bf = document.getElementById('btnFinish');
+  bs.disabled = (p !== 'idle');
+  bp.disabled = (p === 'idle' || p === 'done');
+  bf.disabled = (p === 'idle' || p === 'done');
+  bp.textContent = p === 'paused' ? '▶ Reanudar' : '⏸ Pausar';
+  bp.className   = 'btn ' + (p === 'paused' ? 'btn-g' : 'btn-warn');
+
+  var cfg = document.getElementById('cfgCard');
+  if (p !== 'idle') cfg.classList.add('disabled-section');
+  else              cfg.classList.remove('disabled-section');
+}
+
+// ═══════════════════════════════════════════════
+//  METRICS + SUMMARY
+// ═══════════════════════════════════════════════
+function showMetrics(m) {
+  var effStr = isFinite(m.eff) ? m.eff.toFixed(1) + '%' : '—';
+  var eEl    = document.getElementById('mEff');
+  document.getElementById('mTotal').textContent = fmtMs(m.totalMs);
+  document.getElementById('mNet').textContent   = fmtMs(m.netMs);
+  document.getElementById('mPause').textContent = fmtMs(m.pauseMs);
+  eEl.textContent = effStr;
+  eEl.className   = 'met-val ' + (m.eff >= 100 ? 'met-g' : m.eff >= 80 ? 'met-w' : 'met-r');
+
+  document.getElementById('sName').textContent  = st.taskName || 'Sin nombre';
+  document.getElementById('sDate').textContent  = fmtDateLong(st.startISO);
+  document.getElementById('sStart').textContent = fmtTime(st.startISO);
+  document.getElementById('sEnd').textContent   = fmtTime(st.endISO);
+  document.getElementById('sNet').textContent   = fmtShort(m.netMs);
+  document.getElementById('sPct').textContent   = m.pct + '% (' + m.done + '/' + m.total + ')';
+  document.getElementById('sEff').textContent   = effStr;
+
+  document.getElementById('metricsCard').classList.remove('hidden');
+  document.getElementById('summaryCard').classList.remove('hidden');
+  document.getElementById('resetWrap').classList.remove('hidden');
+}
+
+// ═══════════════════════════════════════════════
+//  HISTORY
+// ═══════════════════════════════════════════════
+function pushHistory(m) {
+  var rec = {
+    id:       Date.now(),
+    date:     TODAY,
+    name:     st.taskName || 'Sin nombre',
+    startISO: st.startISO,
+    endISO:   st.endISO,
+    totalMs:  m.totalMs,
+    netMs:    m.netMs,
+    pauseMs:  m.pauseMs,
+    effPct:   isFinite(m.eff) ? parseFloat(m.eff.toFixed(1)) : 0,
+    compPct:  m.pct,
+    done:     m.done,
+    total:    m.total,
+    stdHours: st.stdHours,
+  };
+  var h = loadHistory();
+  h.unshift(rec);
+  saveHistory(h);
+}
+
+function renderHistory() {
+  var recs  = todayRecords();
+  var wrap  = document.getElementById('histTableWrap');
+  var count = document.getElementById('histCount');
+  count.textContent = recs.length + (recs.length === 1 ? ' registro' : ' registros');
+
+  if (recs.length === 0) {
+    wrap.innerHTML = '<div class="empty-msg">No hay registros hoy.<br>Finaliz&#225; una tarea para verla ac&#225;.</div>';
+    document.getElementById('dayBar').classList.add('hidden');
+    return;
+  }
+
+  function chipCls(eff) { return eff >= 100 ? 'chip chip-g' : eff >= 80 ? 'chip chip-w' : 'chip chip-r'; }
+  function compCls(p)   { return p >= 90 ? 'chip chip-g' : p >= 60 ? 'chip chip-w' : 'chip chip-r'; }
+
+  var rows = recs.map(function(r) {
+    return '<tr>' +
+      '<td title="' + escHtml(r.name) + '">' + escHtml(r.name) + '</td>' +
+      '<td>' + fmtTime(r.startISO) + '</td>' +
+      '<td>' + fmtTime(r.endISO) + '</td>' +
+      '<td style="font-family:\'Courier New\',monospace;color:var(--gd);font-weight:600">' + fmtShort(r.netMs) + '</td>' +
+      '<td style="font-family:\'Courier New\',monospace;color:var(--warn)">' + fmtShort(r.pauseMs) + '</td>' +
+      '<td><span class="' + chipCls(r.effPct) + '">' + r.effPct + '%</span></td>' +
+      '<td><span class="' + compCls(r.compPct) + '">' + r.compPct + '%</span></td>' +
+    '</tr>';
+  }).join('');
+
+  wrap.innerHTML =
+    '<table>' +
+    '<thead><tr>' +
+    '<th>Orden</th><th>Inicio</th><th>Fin</th>' +
+    '<th>T. Neto</th><th>Pausas</th><th>Efic.</th><th>Cumpl.</th>' +
+    '</tr></thead>' +
+    '<tbody>' + rows + '</tbody>' +
+    '</table>';
+
+  // Day summary
+  var totalNet   = recs.reduce(function(a,r){ return a + r.netMs; }, 0);
+  var totalPause = recs.reduce(function(a,r){ return a + r.pauseMs; }, 0);
+  var avgEff     = recs.reduce(function(a,r){ return a + r.effPct; }, 0) / recs.length;
+  var avgComp    = recs.reduce(function(a,r){ return a + r.compPct; }, 0) / recs.length;
+  var ec = avgEff  >= 100 ? 'var(--gm)' : avgEff  >= 80 ? 'var(--warn)' : 'var(--err)';
+  var cc = avgComp >=  90 ? 'var(--gm)' : avgComp >= 70 ? 'var(--warn)' : 'var(--err)';
+
+  var cells = [
+    ['Tiempo neto total',   fmtShort(totalNet),        'var(--gm)'],
+    ['Pausas totales',      fmtShort(totalPause),       'var(--warn)'],
+    ['Eficiencia promedio', avgEff.toFixed(1)  + '%',  ec],
+    ['Cumplimiento prom.',  avgComp.toFixed(0) + '%',  cc],
+  ];
+  document.getElementById('dayGrid').innerHTML = cells.map(function(c) {
+    return '<div class="day-cell">' +
+      '<div class="day-lbl">' + c[0] + '</div>' +
+      '<div class="day-val" style="color:' + c[2] + '">' + c[1] + '</div>' +
+    '</div>';
+  }).join('');
+
+  document.getElementById('dayBar').classList.remove('hidden');
+}
+
+function clearHistory() {
+  if (!confirm('¿Borrar todo el historial del día?')) return;
+  var all = loadHistory().filter(function(r){ return r.date !== TODAY; });
+  saveHistory(all);
+  renderHistory();
+}
+
+// ═══════════════════════════════════════════════
+//  TASKS
+// ═══════════════════════════════════════════════
+function addTask() {
+  var inp = document.getElementById('inpTask');
+  var txt = inp.value.trim();
+  if (!txt) return;
+  st.taskSeq++;
+  st.tasks.push({ id: st.taskSeq, text: txt, done: false });
+  inp.value = '';
+  saveState();
+  renderTasks();
+  inp.focus();
+}
+
+function toggleTask(id) {
+  for (var i = 0; i < st.tasks.length; i++) {
+    if (st.tasks[i].id === id) { st.tasks[i].done = !st.tasks[i].done; break; }
+  }
+  saveState();
+  renderTasks();
+}
+
+function deleteTask(id) {
+  st.tasks = st.tasks.filter(function(t){ return t.id !== id; });
+  saveState();
+  renderTasks();
+}
+
+function renderTasks() {
+  var list  = document.getElementById('taskList');
+  var done  = 0;
+  for (var i = 0; i < st.tasks.length; i++) { if (st.tasks[i].done) done++; }
+  var total = st.tasks.length;
+  var pct   = total > 0 ? Math.round((done / total) * 100) : 0;
+
+  var bar = document.getElementById('progBar');
+  bar.style.width = pct + '%';
+  bar.className   = 'prog-bar' + (pct < 50 ? ' warn' : '');
+  document.getElementById('progText').textContent = done + ' / ' + total + ' tareas';
+  document.getElementById('progPct').textContent  = pct + '%';
+  document.getElementById('taskCount').textContent = total > 0 ? (done + ' de ' + total + ' completadas') : '';
+
+  if (total === 0) {
+    list.innerHTML = '<div class="empty-msg">Agrega subtareas para comenzar</div>';
+    return;
+  }
+
+  var isDone = (st.phase === 'done');
+  var html   = '';
+  for (var j = 0; j < st.tasks.length; j++) {
+    var t   = st.tasks[j];
+    var del = isDone ? '' : '<button class="task-del" onclick="event.stopPropagation();deleteTask(' + t.id + ')">&#10005;</button>';
+    html += '<div class="task-item' + (t.done ? ' done' : '') + '" onclick="toggleTask(' + t.id + ')">' +
+      '<input type="checkbox" ' + (t.done ? 'checked' : '') + ' onclick="event.stopPropagation();toggleTask(' + t.id + ')"/>' +
+      '<span class="task-label">' + escHtml(t.text) + '</span>' +
+      del +
+    '</div>';
+  }
+  list.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════
+//  RESET
+// ═══════════════════════════════════════════════
+function resetAll() {
+  clearInterval(tickInterval);
+  st = { phase:'idle', startMs:null, pauseStart:null, pauseAccum:0,
+         tasks:[], taskSeq:0, taskName:'', stdHours:5.6, startISO:null, endISO:null };
+  try { localStorage.removeItem(STATE_KEY); } catch(e) {}
+  document.getElementById('inpName').value = '';
+  document.getElementById('inpStd').value  = '5.6';
+  document.getElementById('cfgCard').classList.remove('disabled-section');
+  applyPhaseUI();
+  renderTasks();
+  setTimerDisplay('00:00:00','00:00:00','00:00:00');
+  document.getElementById('metricsCard').classList.add('hidden');
+  document.getElementById('summaryCard').classList.add('hidden');
+  document.getElementById('resetWrap').classList.add('hidden');
+}
+
+// ═══════════════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════════════
+function showTab(t) {
+  document.getElementById('viewTimer').classList.toggle('hidden', t !== 'timer');
+  document.getElementById('viewHist').classList.toggle('hidden',  t !== 'hist');
+  document.getElementById('tabTimer').classList.toggle('active',  t === 'timer');
+  document.getElementById('tabHist').classList.toggle('active',   t === 'hist');
+  if (t === 'hist') renderHistory();
+}
+
+// ═══════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════
+function boot() {
+  // Header date
+  try {
+    document.getElementById('hdrDate').textContent =
+      new Date().toLocaleDateString('es-AR', { weekday:'long', day:'2-digit', month:'long' });
+  } catch(e) {}
+
+  loadState();
+
+  document.getElementById('inpName').value = st.taskName || '';
+  document.getElementById('inpStd').value  = st.stdHours || 5.6;
+
+  applyPhaseUI();
+  renderTasks();
+
+  if (st.phase === 'running') {
+    startTick();
+    var el  = currentElapsed();
+    var raw = Date.now() - st.startMs;
+    setTimerDisplay(fmtMs(raw), fmtMs(st.pauseAccum), fmtMs(el));
+
+  } else if (st.phase === 'paused') {
+    var raw2  = Date.now() - st.startMs;
+    var pAcc  = st.pauseAccum + (st.pauseStart ? Date.now() - st.pauseStart : 0);
+    var el2   = Math.max(0, raw2 - pAcc);
+    setTimerDisplay(fmtMs(raw2), fmtMs(st.pauseAccum), fmtMs(el2));
+
+  } else if (st.phase === 'done' && st.startMs && st.endISO) {
+    var endMs   = new Date(st.endISO).getTime();
+    var totalMs = endMs - st.startMs;
+    var netMs   = Math.max(0, totalMs - st.pauseAccum);
+    var stdMs   = st.stdHours * 3600000;
+    var eff     = stdMs > 0 ? (stdMs / netMs) * 100 : 0;
+    var done    = st.tasks.filter(function(t){ return t.done; }).length;
+    var pct     = st.tasks.length > 0 ? Math.round((done / st.tasks.length) * 100) : 0;
+    setTimerDisplay(fmtMs(totalMs), fmtMs(st.pauseAccum), fmtMs(netMs));
+    showMetrics({ totalMs: totalMs, netMs: netMs, pauseMs: st.pauseAccum, eff: eff, pct: pct, done: done, total: st.tasks.length });
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
